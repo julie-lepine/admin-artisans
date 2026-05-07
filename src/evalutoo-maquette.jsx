@@ -3,11 +3,20 @@ import { useState } from "react";
 const GREEN = "#00E276";
 const DARK = "#1E1E1E";
 const NAVY = "#1A2542";
+const ORANGE  = "#f0ae51";
 const RED_DOC = "#C0392B";
 const GRAY_DOC = "#888888";
 const GREEN_DOC = "#1C7C54";
 
-/* ─── helpers ─────────────────────────────────────────────────────────────── */
+/** Liste fermée chauffage (aligner avec le formulaire dossier Evalutoo en production) */
+const ENERGIE_CHAUFFAGE_OPTIONS = [
+  "Fioul",
+  "Électricité",
+  "Bois (bûches, granulés, plaquettes)",
+  "Gaz",
+];
+
+/* ── helpers ──────────────────────────────── */
 const pwdRequirements = [
   { label: "12 caractères minimum", test: v => v.length >= 12 },
   { label: "1 majuscule", test: v => /[A-Z]/.test(v) },
@@ -16,7 +25,117 @@ const pwdRequirements = [
 ];
 const pwdValid = v => pwdRequirements.every(r => r.test(v));
 
-/* ─── CSS ──────────────────────────────────────────────────────────────────── */
+const formatEuroFr = n => `${Number(n).toLocaleString("fr-FR")}€`;
+
+/** Jeux de dossiers maquette (liste, actions, simulation) — champs alignés produit Evalutoo */
+const DOSSIERS_DEMO = [
+  {
+    id: "000125", name: "Loïc DUMAS", color: GREEN,
+    cee: "CEE 4 000€", mpr: "MPR 5 000€", total: "9 000€",
+    typeLogement: "Maison", anneeConstruction: 1985, surfaceHabitable: "142 m²",
+    energieChauffage: "Fioul", equipementActuel: "Chaudière fioul",
+    adresse: "12 rue des Tilleuls", codePostal: "69003", ville: "Lyon",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "4", revenuFiscal: "28 500 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur air/eau",
+    projet1SurfaceChauffee: "142 m²", projet1Etas: "Rendement saisonnier 135 %",
+    projet2: "Isolation combles", projet2Detail: "Combles perdus",
+    projet2SurfaceIsolee: "75 m²",
+    raisonSocialeEntrepreneur: "THERMO CONFORT SARL", nDevis: "D-2026-0142",
+  },
+  {
+    id: "000126", name: "Marie MARTIN", color: ORANGE,
+    cee: "CEE 2 500€", mpr: "MPR 3 000€", total: "5 500€",
+    typeLogement: "Appartement", anneeConstruction: 1998, surfaceHabitable: "68 m²",
+    energieChauffage: ENERGIE_CHAUFFAGE_OPTIONS[3], equipementActuel: "Chaudière gaz murale",
+    adresse: "44 avenue Victor Hugo", codePostal: "75016", ville: "Paris",
+    statutDansLogement: "Propriétaire bailleur", nombrePersonnesDansFoyer: "1", revenuFiscal: "42 000 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur air/air",
+    projet1SurfaceChauffee: "68 m²", projet1Etas: "SCOP 4,6",
+    projet2: "Menuiseries", projet2Detail: "Fenêtres double vitrage",
+    projet2SurfaceIsolee: "18 m² (ufe)",
+    raisonSocialeEntrepreneur: "MENUISERIE MODERNE", nDevis: "D-2026-0089",
+  },
+  {
+    id: "000127", name: "Paul DURAND", color: "#ccc",
+    cee: "CEE 1 800€", mpr: "MPR 2 000€", total: "3 800€",
+    typeLogement: "Maison", anneeConstruction: 1974, surfaceHabitable: "185 m²",
+    energieChauffage: "Fioul", equipementActuel: "Chaudière fioul",
+    adresse: "3 chemin de la Prairie", codePostal: "38240", ville: "Meylan",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "5", revenuFiscal: "31 200 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur air/eau",
+    projet1SurfaceChauffee: "165 m²", projet1Etas: "135 %",
+    projet2: "Isolation murs extérieurs", projet2Detail: "ITE polystyrène graphite",
+    projet2SurfaceIsolee: "120 m²",
+    raisonSocialeEntrepreneur: "ISOL'PRO 38", nDevis: "D-2026-0198",
+  },
+  {
+    id: "000128", name: "Sophie LEROY", color: GREEN,
+    cee: "CEE 3 200€", mpr: "MPR 4 100€", total: "7 300€",
+    typeLogement: "Maison", anneeConstruction: 2008, surfaceHabitable: "112 m²",
+    energieChauffage: ENERGIE_CHAUFFAGE_OPTIONS[1], equipementActuel: "Radiateurs électriques",
+    adresse: "8 lotissement Les Pins", codePostal: "13090", ville: "Aix-en-Provence",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "3", revenuFiscal: "35 800 €",
+    projet1: "ECS thermodynamique", projet1Detail: "Ballon thermodynamique 270 L",
+    projet1SurfaceChauffee: "—", projet1Etas: "COP 3,4",
+    projet2: "Ventilation", projet2Detail: "VMC double flux",
+    projet2SurfaceIsolee: "112 m² déperditive",
+    raisonSocialeEntrepreneur: "EFFORTLESS ÉNERGIE", nDevis: "D-2026-0234",
+  },
+  {
+    id: "000129", name: "Jean DUPONT", color: ORANGE,
+    cee: "CEE 5 100€", mpr: "MPR 6 800€", total: "11 900€",
+    typeLogement: "Appartement", anneeConstruction: 1962, surfaceHabitable: "54 m²",
+    energieChauffage: "Gaz", equipementActuel: "Chaudière gaz",
+    adresse: "15 rue Nationale", codePostal: "59800", ville: "Lille",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "2", revenuFiscal: "22 400 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur air/eau",
+    projet1SurfaceChauffee: "54 m²", projet1Etas: "ETAS A+++",
+    projet2: "Isolation combles", projet2Detail: "Rampants ouate de cellulose",
+    projet2SurfaceIsolee: "42 m²",
+    raisonSocialeEntrepreneur: "PAC NORD", nDevis: "D-2026-0101",
+  },
+  {
+    id: "000130", name: "Claire MOREAU", color: "#ccc",
+    cee: "CEE 980€", mpr: "MPR 1 200€", total: "2 180€",
+    typeLogement: "Maison", anneeConstruction: 2012, surfaceHabitable: "96 m²",
+    energieChauffage: ENERGIE_CHAUFFAGE_OPTIONS[2], equipementActuel: "Poêle à granulés",
+    adresse: "21 route de Segré", codePostal: "49500", ville: "Segre-en-Anjou Bleu",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "2", revenuFiscal: "26 100 €",
+    projet1: "Isolation combles", projet1Detail: "Combles perdus : 300 mm laine de verre",
+    projet1SurfaceChauffee: "—", projet1Etas: "—",
+    projet2: "Isolation plancher bas", projet2Detail: "Sous-face crawl space",
+    projet2SurfaceIsolee: "88 m²",
+    raisonSocialeEntrepreneur: "ANJOU HABITAT PRO", nDevis: "D-2026-0276",
+  },
+  {
+    id: "000131", name: "Marc PETIT", color: GREEN,
+    cee: "CEE 4 400€", mpr: "MPR 5 500€", total: "9 900€",
+    typeLogement: "Maison", anneeConstruction: 1991, surfaceHabitable: "128 m²",
+    energieChauffage: "Gaz", equipementActuel: "Chaudière condensation",
+    adresse: "5 impasse des Lilas", codePostal: "35000", ville: "Rennes",
+    statutDansLogement: "Propriétaire occupant", nombrePersonnesDansFoyer: "4", revenuFiscal: "44 900 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur géothermique",
+    projet1SurfaceChauffee: "128 m²", projet1Etas: "COP 5,1",
+    projet2: "Isolation combles", projet2Detail: "Combles aménagés",
+    projet2SurfaceIsolee: "35 m²",
+    raisonSocialeEntrepreneur: "GEOCLIM BRETAGNE", nDevis: "D-2026-0310",
+  },
+  {
+    id: "000132", name: "Isabelle ROUX", color: ORANGE,
+    cee: "CEE 2 100€", mpr: "MPR 3 800€", total: "5 900€",
+    typeLogement: "Appartement", anneeConstruction: 1988, surfaceHabitable: "73 m²",
+    energieChauffage: ENERGIE_CHAUFFAGE_OPTIONS[1], equipementActuel: "Convecteurs",
+    adresse: "90 cours de la Marne", codePostal: "33000", ville: "Bordeaux",
+    statutDansLogement: "Copropiété — lot principal", nombrePersonnesDansFoyer: "2", revenuFiscal: "29 600 €",
+    projet1: "Chauffage", projet1Detail: "Pompe à chaleur air/eau",
+    projet1SurfaceChauffee: "73 m²", projet1Etas: "135 %",
+    projet2: "Isolation ext. ITE", projet2Detail: "Facade nord uniquement",
+    projet2SurfaceIsolee: "28 m²",
+    raisonSocialeEntrepreneur: "FACADE SUD-OUEST", nDevis: "D-2026-0055",
+  },
+];
+
+/* ── CSS ────────────────────────────────── */
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -45,6 +164,7 @@ const css = `
   .btn:active{transform:scale(.97);opacity:1;}
   .btn-primary{background:${NAVY};color:#fff;}
   .btn-green{background:${GREEN};color:${DARK};}
+  .btn-orange{background:${ORANGE};color:${DARK};}
   .btn-red{background:${RED_DOC};color:#fff;}
   .btn-gray-doc{background:${GRAY_DOC};color:#fff;}
   .btn-green-doc{background:${GREEN_DOC};color:#fff;}
@@ -114,7 +234,7 @@ const css = `
   .section-title{font-size:15px;font-weight:700;margin-bottom:12px;margin-top:20px;}
   .breadcrumb{font-size:12px;color:#888;margin-bottom:16px;display:flex;align-items:center;gap:6px;}
   .status-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;}
-  .status-waiting{background:#fff3cd;color:#856404;}
+  .status-waiting{background:#fff3cd;color:#856404;height:50px;padding:5px 20px;}
   .status-valid{background:#d4edda;color:#155724;}
   .status-refused{background:#f8d7da;color:#721c24;}
   .donut-wrap{display:flex;align-items:center;gap:20px;}
@@ -149,38 +269,38 @@ const css = `
   @media(max-width:768px){.grid-2,.grid-3{grid-template-columns:1fr;}.main{padding:16px;}}
 `;
 
-/* ─── Icons ──────────────────────────────────────────────────────────────── */
+/* ── Icons ──────────────────────────────── */
 const Icon = ({ name, size = 18 }) => {
   const s = { width: size, height: size, display: "inline-block", verticalAlign: "middle", flexShrink: 0 };
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 2 };
   const map = {
-    bell: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>,
-    dashboard: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
-    folder: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>,
-    building: <svg style={s} viewBox="0 0 24 24" {...p}><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>,
-    user: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
-    toolbox: <svg style={s} viewBox="0 0 24 24" {...p}><rect x="2" y="7" width="20" height="15" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>,
-    support: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
-    menu: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>,
-    chevronDown: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="6 9 12 15 18 9"/></svg>,
-    chevronUp: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="18 15 12 9 6 15"/></svg>,
-    plus: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
-    upload: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>,
-    download: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
-    eye: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>,
-    eyeOff: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>,
-    trash: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>,
-    edit: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>,
-    check: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><polyline points="20 6 9 17 4 12"/></svg>,
-    x: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
-    search: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>,
-    filter: <svg style={s} viewBox="0 0 24 24" {...p}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>,
-    externalLink: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>,
-    send: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>,
-    paperclip: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>,
-    arrowLeft: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>,
-    star: <svg style={s} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-    refresh: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>,
+    bell: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 01-3.46 0" /></svg>,
+    dashboard: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>,
+    folder: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z" /></svg>,
+    building: <svg style={s} viewBox="0 0 24 24" {...p}><rect x="2" y="7" width="20" height="14" rx="2" /><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16" /></svg>,
+    user: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>,
+    toolbox: <svg style={s} viewBox="0 0 24 24" {...p}><rect x="2" y="7" width="20" height="15" rx="2" /><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" /><line x1="12" y1="12" x2="12" y2="16" /><line x1="10" y1="14" x2="14" y2="14" /></svg>,
+    support: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>,
+    menu: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" /></svg>,
+    chevronDown: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="6 9 12 15 18 9" /></svg>,
+    chevronUp: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="18 15 12 9 6 15" /></svg>,
+    plus: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></svg>,
+    upload: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>,
+    download: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" /></svg>,
+    eye: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>,
+    eyeOff: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19" /><line x1="1" y1="1" x2="23" y2="23" /></svg>,
+    trash: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2" /></svg>,
+    edit: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" /><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" /></svg>,
+    check: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><polyline points="20 6 9 17 4 12" /></svg>,
+    x: <svg style={s} viewBox="0 0 24 24" {...{ ...p, strokeWidth: 2.5 }}><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>,
+    search: <svg style={s} viewBox="0 0 24 24" {...p}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>,
+    filter: <svg style={s} viewBox="0 0 24 24" {...p}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" /></svg>,
+    externalLink: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>,
+    send: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="22" y1="2" x2="11" y2="13" /><polygon points="22 2 15 22 11 13 2 9 22 2" /></svg>,
+    paperclip: <svg style={s} viewBox="0 0 24 24" {...p}><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" /></svg>,
+    arrowLeft: <svg style={s} viewBox="0 0 24 24" {...p}><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>,
+    star: <svg style={s} viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>,
+    refresh: <svg style={s} viewBox="0 0 24 24" {...p}><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10" /></svg>,
   };
   return map[name] || null;
 };
@@ -213,7 +333,7 @@ const MotifBg = () => (
   </div>
 );
 
-/* ─── Shared modals ─────────────────────────────────────────────────────── */
+/* ── Shared modals ──────────────────────────── */
 const Modal = ({ title, children, onClose }) => (
   <div className="modal-overlay" onClick={onClose}>
     <div className="modal" onClick={e => e.stopPropagation()}>
@@ -223,6 +343,121 @@ const Modal = ({ title, children, onClose }) => (
     </div>
   </div>
 );
+
+const SimulationModal = ({ dossier, onClose }) => {
+  console.log(dossier)
+  const d = dossier || {};
+  const dash = v => {
+    if (v == null) return "—";
+    const s = String(v).trim();
+    if (s === "" || s === "—") return "—";
+    return s;
+  };
+  const surfaceHab = d.surfaceHabitable != null
+    ? (typeof d.surfaceHabitable === "number" ? `${d.surfaceHabitable} m²` : String(d.surfaceHabitable))
+    : "";
+  const annee = d.anneeConstruction != null ? String(d.anneeConstruction) : "";
+
+  const SimSection = ({ title, tight }) => (
+    <div style={{ fontSize: 13, fontWeight: 700, color: NAVY, marginTop: tight ? 4 : 16, marginBottom: 10, paddingBottom: 6, borderBottom: "1px solid #eee" }}>{title}</div>
+  );
+  const SimField = ({ label, value, full }) => (
+    <div className="info-field" style={full ? { gridColumn: "1 / -1" } : undefined}>
+      <span className="input-label">{label}</span>
+      <span style={{ fontSize: 14, fontWeight: 600 }}>{dash(value)}</span>
+    </div>
+  );
+  const ProjetCard = ({ index, categorie, detail, extra }) => {
+    const has = [categorie, detail, ...(extra || []).map(e => e.value)].some(v => v != null && String(v).trim() !== "" && String(v).trim() !== "—");
+    if (!has) return null;
+    return (
+      <div style={{ border: "1px solid #e8e8e8", borderRadius: 10, padding: 12, marginBottom: 10, background: "#fafafa" }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: "#888", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Projet {index}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>{dash(categorie)}</div>
+        <div style={{ fontSize: 13, color: "#555", marginBottom: 10 }}>{dash(detail)}</div>
+        {(extra || []).map(({ label, value }) => (
+          <div key={label} style={{ fontSize: 13, marginTop: 6, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <span style={{ color: "#888", flexShrink: 0 }}>{label}</span>
+            <span style={{ fontWeight: 600 }}>{dash(value)}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <Modal title="Simulation - paramètres du dossier" onClose={onClose}>
+      <p style={{ fontSize: 12, color: "#888", textAlign: "center", marginTop: -8, marginBottom: 12 }}>
+        Informations issues du dossier
+      </p>
+      <div style={{ maxHeight: "min(70vh, 520px)", overflowY: "auto", paddingRight: 6, marginBottom: 16 }}>
+        <SimSection title="Dossier" tight />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="N° dossier" value={d.id} />
+          <SimField label="Nom du client" value={d.name} />
+        </div>
+
+        <SimSection title="Logement" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Type de logement" value={d.typeLogement} />
+          <SimField label="Année de construction" value={annee} />
+          <SimField label="Surface habitable" value={surfaceHab} full />
+        </div>
+
+        <SimSection title="Chauffage actuel" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Énergie de chauffage" value={d.energieChauffage} />
+          <SimField label="Équipement actuel" value={d.equipementActuel} />
+        </div>
+
+        <SimSection title="Adresse du chantier" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Adresse" value={d.adresse} full />
+          <SimField label="Code postal" value={d.codePostal} />
+          <SimField label="Ville" value={d.ville} />
+        </div>
+
+        <SimSection title="Occupant & fiscalité" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Statut dans le logement" value={d.statutDansLogement} full />
+          <SimField label="Personnes dans le foyer" value={d.nombrePersonnesDansFoyer} />
+          <SimField label="Revenu fiscal de référence" value={d.revenuFiscal} full />
+        </div>
+
+        <SimSection title="Travaux retenus (projet)" />
+        <ProjetCard
+          index={1}
+          categorie={d.projet1}
+          detail={d.projet1Detail}
+          extra={[
+            { label: "Surface chauffée / périmètre", value: d.projet1SurfaceChauffee },
+            { label: "Rendement, étiquette ou performance", value: d.projet1Etas },
+          ]}
+        />
+        <ProjetCard
+          index={2}
+          categorie={d.projet2}
+          detail={d.projet2Detail}
+          extra={[{ label: "Surfaces ou périmètre (m², façade…)", value: d.projet2SurfaceIsolee }]}
+        />
+
+        <SimSection title="Entreprise & devis" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Raison sociale" value={d.raisonSocialeEntrepreneur} full />
+          <SimField label="N° devis" value={d.nDevis} />
+        </div>
+
+        <SimSection title="Primes estimées" />
+        <div className="grid-2" style={{ marginBottom: 4 }}>
+          <SimField label="Prime CEE" value={d.cee} />
+          <SimField label="Prime MPR" value={d.mpr} />
+          <SimField label="Total primes" value={d.total} full />
+        </div>
+      </div>
+      <button type="button" className="btn btn-outline" style={{ width: "100%", justifyContent: "center" }} onClick={onClose}>Fermer</button>
+    </Modal>
+  );
+};
 
 const ConfirmModal = ({ message, onConfirm, onClose }) => (
   <Modal onClose={onClose}>
@@ -278,9 +513,10 @@ const DocStatusBtn = ({ status, onClick, onDownload }) => {
   );
   if (status === "valid") return (
     <div style={{ display: "flex", gap: 6 }}>
-      <button className="btn btn-green-doc btn-sm" style={{ gap: 4, fontSize: 11 }}>
+      <span className="btn-green-doc btn-sm" style={{ gap: 4, fontSize: 11, borderRadius: 20}}>
         <Icon name="check" size={10} />
-      </button>
+      </span>
+ 
       <button className="btn btn-outline btn-sm" style={{ padding: "4px 8px" }} title="Télécharger" onClick={onDownload}>
         <Icon name="download" size={12} />
       </button>
@@ -289,7 +525,7 @@ const DocStatusBtn = ({ status, onClick, onDownload }) => {
   if (status === "refused") return (
     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
       <span className="status-badge status-refused">✗ Refusé</span>
-      <button className="btn btn-red btn-sm" style={{ gap: 4, fontSize: 11 }} onClick={onClick}>
+      <button className="btn btn-orange btn-sm" style={{ gap: 4, fontSize: 11 }} onClick={onClick}>
         <Icon name="refresh" size={10} /> Recharger
       </button>
     </div>
@@ -297,7 +533,7 @@ const DocStatusBtn = ({ status, onClick, onDownload }) => {
   return null;
 };
 
-/* ─── Password field with requirements ──────────────────────────────────── */
+/* ── Password field with requirements ────────────────── */
 const PwdField = ({ label, value, onChange, placeholder = "Mot de passe", showReqs = false }) => {
   const [show, setShow] = useState(false);
   const touched = value.length > 0;
@@ -332,7 +568,7 @@ const PwdField = ({ label, value, onChange, placeholder = "Mot de passe", showRe
   );
 };
 
-/* ─── PAGES ─────────────────────────────────────────────────────────────── */
+/* ── PAGES ──────────────────────────────── */
 
 /* LOGIN */
 const LoginPage = ({ onLogin, onGoRegister }) => {
@@ -470,7 +706,6 @@ const RegisterPage = ({ onBack }) => {
                   <div className="input-wrap"><label className="input-label">Code postal</label><input className="input-field" placeholder="44000" /></div>
                   <div className="input-wrap"><label className="input-label">Ville</label><input className="input-field" placeholder="Ville" /></div>
                 </div>
-                <div className="input-wrap"><label className="input-label">Commune (si différent)</label><input className="input-field" placeholder="Commune" /></div>
               </div>
             )}
 
@@ -527,11 +762,7 @@ const ActionsPage = ({ onOpenDossier, initFilter }) => {
     { id: "inconforme", label: "Document inconforme", count: 1, color: RED_DOC },
     { id: "controle", label: "Contrôle sur site inconforme", count: 0, color: "#888" },
   ];
-  const dossiers = [
-    { id: "000125", name: "Loïc DUMAS", cee: "CEE 4 000€", mpr: "MPR 4 000€", total: "9 000€" },
-    { id: "000126", name: "Marie MARTIN", cee: "CEE 2 500€", mpr: "MPR 3 000€", total: "5 500€" },
-    { id: "000127", name: "Paul DURAND", cee: "CEE 1 800€", mpr: "MPR 2 000€", total: "3 800€" },
-  ];
+  const dossiers = DOSSIERS_DEMO.slice(0, 3);
   return (
     <div>
       <div className="page-title"><Icon name="bell" /> {selected ? `Alertes — ${actions.find(a => a.id === selected)?.label}` : "Mes actions"}</div>
@@ -579,7 +810,7 @@ const DashboardPage = ({ onGoActions, onGoDossiers }) => {
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
         <div className="page-title" style={{ marginBottom: 0 }}>Tableau de bord</div>
-        <button className="btn btn-green" style={{ gap: 8 }}><Icon name="plus" size={14} /> Créer un dossier <Icon name="externalLink" size={12} /></button>
+        <button className="btn btn-green" style={{ gap: 8 }}><Icon name="plus" size={14} /> <a href="http://app.evalutoo.fr/dossiers/creer" target="_blank">Créer un dossier</a> <Icon name="externalLink" size={12} /></button>
       </div>
       <div className="grid-2" style={{ marginBottom: 16 }}>
         <div className="card">
@@ -680,19 +911,12 @@ const DashboardPage = ({ onGoActions, onGoDossiers }) => {
 const DossiersPage = ({ onOpenDossier }) => {
   const [showFilter, setShowFilter] = useState(false);
   const pros = ["Michel DUPONT", "Loïc DUMAS", "Jean PIERRE", "Sophie LEROY"];
-  const dossiers = Array(8).fill(null).map((_, i) => ({
-    id: `000${125 + i}`,
-    name: ["Loïc DUMAS", "Marie MARTIN", "Paul DURAND", "Sophie LEROY", "Jean DUPONT", "Claire MOREAU", "Marc PETIT", "Isabelle ROUX"][i],
-    cee: `CEE ${(3000 + i * 500).toLocaleString()}€`,
-    mpr: `MPR ${(3000 + i * 400).toLocaleString()}€`,
-    total: `${(9000 + i * 800).toLocaleString()}€`,
-    color: [GREEN, "#ff9500", "#ccc"][i % 3],
-  }));
+  const dossiers = DOSSIERS_DEMO;
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <div className="page-title" style={{ marginBottom: 0 }}><Icon name="folder" /> Dossiers</div>
-        <button className="btn btn-green" style={{ marginLeft: "auto", gap: 6 }}><Icon name="plus" size={14} /> Créer un dossier <Icon name="externalLink" size={12} /></button>
+        <button className="btn btn-green" style={{ marginLeft: "auto", gap: 6 }}><Icon name="plus" size={14} /> <a href="http://app.evalutoo.fr/dossiers/creer" target="_blank">Créer un dossier</a> <Icon name="externalLink" size={12} /></button>
       </div>
       <div style={{ display: "flex", gap: 20, marginBottom: 16, fontSize: 13, flexWrap: "wrap" }}>
         {[{ i: "folder", l: `${dossiers.length} Dossiers au total`, c: GREEN, w: 600 }, { i: "folder", l: "142 Dossiers en cours", c: "#555", w: 400 }, { i: "check", l: "89 Dossiers déposés", c: "#555", w: 400 }].map((s, idx) => (
@@ -704,33 +928,28 @@ const DossiersPage = ({ onOpenDossier }) => {
       </button>
       {showFilter && (
         <div className="filter-box">
-          <div className="grid-2" style={{ marginBottom: 10 }}>
+          <div className="grid-1" style={{ marginBottom: 10 }}>
             <div>
               <div style={{ fontWeight: 600, fontSize: 12, marginBottom: 8 }}>Date création :</div>
-              <div style={{ display: "flex", gap: 8 }}>
+              <div className="grid-2" style={{ marginBottom: 8 }}>
+                <div className="input-wrap"><label className="input-label">Nom client</label><input className="input-field" style={{ fontSize: 12 }} /></div>
+                <div className="input-wrap"><label className="input-label">N° devis</label><input className="input-field" style={{ fontSize: 12 }} /></div>
+              </div>
+              <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                 <div className="input-wrap" style={{ flex: 1 }}><label className="input-label">Créé du</label><input className="input-field" type="date" style={{ fontSize: 12 }} /></div>
                 <div className="input-wrap" style={{ flex: 1 }}><label className="input-label">Créé au</label><input className="input-field" type="date" style={{ fontSize: 12 }} /></div>
               </div>
-            </div>
-            <div className="grid-2">
-              <div className="input-wrap"><label className="input-label">N° dossier</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-              <div className="input-wrap"><label className="input-label">Nom client</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-              <div className="input-wrap"><label className="input-label">N° devis</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-              <div className="input-wrap"><label className="input-label">N° MPR</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-            </div>
-          </div>
-          <div className="grid-3">
-            <div className="input-wrap"><label className="input-label">N° tel client</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-            <div className="input-wrap"><label className="input-label">Email client</label><input className="input-field" style={{ fontSize: 12 }} /></div>
-            {/* Professionnel = entreprise / utilisateur pro */}
-            <div className="input-wrap">
-              <label className="input-label">Professionnel (entreprise)</label>
-              <select className="input-field" style={{ fontSize: 12 }}>
-                <option value="">Toutes les entreprises</option>
-                <option>SARL DUPONT RÉNOV</option>
-                <option>SAS MARTIN TRAVAUX</option>
-                <option>EURL DURAND BTP</option>
-              </select>
+              <div className="input-wrap">
+                <label className="input-label">CRÉÉ PAR :</label>
+                <select className="input-field" style={{ fontSize: 12 }}>
+                  <option value="">- Utilisateur -</option>
+                  <option>Loïc DUMAS</option>
+                  <option>Marc DUBOIS</option>
+                  <option>Jean PIERRE</option>
+                  <option>Sophie LEROY</option>
+                </select>
+              </div>
+
             </div>
           </div>
         </div>
@@ -755,14 +974,39 @@ const DossiersPage = ({ onOpenDossier }) => {
 const DossierDetailPage = ({ dossier, onBack }) => {
   const [docModal, setDocModal] = useState(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSimulationModal, setShowSimulationModal] = useState(false);
   const [msg, setMsg] = useState("");
   const [readStatus, setReadStatus] = useState({ 0: true, 1: true, 2: false });
 
-  const travaux = [
-    { nom: "Pompe à chaleur air-eau", nb: "1", travaux: "17 000€", cee: "CEE 4 000€", mpr: "MPR 5 000€", total: "9 000€", reste: "8 000€", cumul: "53%" },
-    { nom: "Isolation combles perdus", nb: "75 m²", travaux: "3 202€", cee: "CEE 521€", mpr: "MPR 0€", total: "521€", reste: "2 681€", cumul: "16%" },
-    { nom: "Isolation murs ext.", nb: "150 m²", travaux: "22 000€", cee: "CEE 968€", mpr: "MPR 7 500€", total: "8 468€", reste: "13 532€", cumul: "38%" },
+  const travauxBrut = [
+    { nom: "Pompe à chaleur air-eau", nb: "1", travauxEuro: 17000, ceeEuro: 4000, mprEuro: 5000 },
+    { nom: "Isolation combles perdus", nb: "75 m²", travauxEuro: 3202, ceeEuro: 521, mprEuro: 0 },
+    { nom: "Isolation murs ext.", nb: "150 m²", travauxEuro: 22000, ceeEuro: 968, mprEuro: 7500 },
   ];
+  const travaux = travauxBrut.map(t => {
+    const totalEuro = t.ceeEuro + t.mprEuro;
+    const resteEuro = t.travauxEuro - totalEuro;
+    return {
+      nom: t.nom,
+      nb: t.nb,
+      travaux: formatEuroFr(t.travauxEuro),
+      cee: `CEE ${formatEuroFr(t.ceeEuro)}`,
+      mpr: `MPR ${formatEuroFr(t.mprEuro)}`,
+      total: formatEuroFr(totalEuro),
+      reste: formatEuroFr(resteEuro),
+    };
+  });
+  const totauxTravaux = travauxBrut.reduce(
+    (acc, t) => {
+      acc.travauxEuro += t.travauxEuro;
+      acc.ceeEuro += t.ceeEuro;
+      acc.mprEuro += t.mprEuro;
+      return acc;
+    },
+    { travauxEuro: 0, ceeEuro: 0, mprEuro: 0 }
+  );
+  const primesTotalesEuro = totauxTravaux.ceeEuro + totauxTravaux.mprEuro;
+  const resteTotalProjetEuro = totauxTravaux.travauxEuro - primesTotalesEuro;
   const docs = [
     { name: "Devis", status: "none", fields: [{ label: "Date édition du devis", placeholder: "JJ/MM/AAAA" }, { label: "Date de signature", placeholder: "JJ/MM/AAAA", required: true }] },
     { name: "Justificatif propriété (taxe foncière)", status: "pending", fields: [] },
@@ -775,7 +1019,7 @@ const DossierDetailPage = ({ dossier, onBack }) => {
   ];
   const comments = [
     { author: "Admin EVA", date: "18/03/2026", text: "Dossier bien reçu. En attente du devis signé pour traitement." },
-    { author: "Admin EVA", date: "20/03/2026", text: "L'attestation d'indivision MPR est refusée — document illisible, merci de recharger." },
+    { author: "Admin EVA", date: "20/03/2026", text: "L'attestation d'indivision MPR est refusée - document illisible, merci de recharger." },
   ];
   const msgThread = [
     { who: "Admin EVA", txt: "Bonjour, nous avons besoin du devis signé pour ce dossier.", date: "14/03" },
@@ -785,6 +1029,7 @@ const DossierDetailPage = ({ dossier, onBack }) => {
   return (
     <div>
       {docModal && <UploadModal docName={docModal.name} fields={docModal.fields} onClose={() => setDocModal(null)} />}
+      {showSimulationModal && <SimulationModal dossier={dossier} onClose={() => setShowSimulationModal(false)} />}
       {showDeleteModal && (
         <Modal title="Pourquoi voulez-vous supprimer ce dossier ?" onClose={() => setShowDeleteModal(false)}>
           <div style={{ width: 52, height: 52, borderRadius: "50%", background: RED_DOC, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px", color: "#fff" }}>
@@ -804,10 +1049,10 @@ const DossierDetailPage = ({ dossier, onBack }) => {
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
         <div>
           <h2 style={{ fontSize: 20, fontWeight: 700 }}>{dossier?.name || "Loïc DUMAS"}</h2>
-          <p style={{ fontSize: 13, color: "#888" }}>Dossier n°000125</p>
+          <p style={{ fontSize: 13, color: "#888" }}>Dossier n°{dossier?.id ?? "000125"}</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button className="btn btn-green btn-sm"><Icon name="eye" size={13} /> Voir simulation</button>
+          <button type="button" className="btn btn-green btn-sm" onClick={() => setShowSimulationModal(true)}><Icon name="eye" size={13} /> Voir simulation</button>
           <button className="btn btn-outline btn-sm" style={{ color: RED_DOC, borderColor: RED_DOC }} onClick={() => setShowDeleteModal(true)}><Icon name="trash" size={13} /> Annuler le dossier</button>
         </div>
       </div>
@@ -816,7 +1061,7 @@ const DossierDetailPage = ({ dossier, onBack }) => {
       <div className="card" style={{ marginBottom: 16, overflowX: "auto" }}>
         <table className="dossier-table">
           <thead>
-            <tr><th>Projet</th><th>Nb/m²</th><th>Travaux</th><th>CEE</th><th>MPR</th><th>Total primes</th><th>Reste</th><th>Cumul</th><th>Chantier</th><th>CEE</th><th>MPR</th></tr>
+            <tr><th style={{ textAlign: "center" }}>Projet</th><th style={{ textAlign: "center" }}>Nb/m²</th><th style={{ textAlign: "center" }}>Montant travaux</th><th style={{ textAlign: "center" }}>Prime CEE</th><th style={{ textAlign: "center" }}>Prime MPR</th><th style={{ textAlign: "center" }}>Reste à charge</th><th style={{ textAlign: "center" }}>Statut chantier</th><th style={{ textAlign: "center" }}>Statut CEE</th><th style={{ textAlign: "center" }}  >Statut MaPrimeRénov'</th></tr>
           </thead>
           <tbody>
             {travaux.map((t, i) => (
@@ -825,16 +1070,32 @@ const DossierDetailPage = ({ dossier, onBack }) => {
                 <td><div className="amount-box">{t.travaux}</div></td>
                 <td><div className="amount-box">{t.cee}</div></td>
                 <td><div className="amount-box">{t.mpr}</div></td>
-                <td><div className="amount-box">{t.total}</div></td>
                 <td><div className="amount-box">{t.reste}</div></td>
-                <td>{t.cumul}</td>
-                <td><span className="status-badge status-waiting">Att. signature</span></td>
+                <td><span className="status-badge status-waiting">
+                  <div className="input-wrap">
+                    <select className="input-field">
+                      <option>- Indiquer le statut du chantier -</option>
+                      <option value="attenteSignature">Attente signature</option>
+                      <option value="enCours">Devis signé - chantier en cours</option>
+                      <option value="facture">Facturé à 100%</option>
+                      <option value="annule">Annulé</option>
+                    </select>
+                  </div>
+
+                </span></td>
                 <td><span className="status-badge status-waiting">Att. signature</span></td>
                 <td><span className="status-badge status-waiting">Att. signature</span></td>
               </tr>
             ))}
             <tr style={{ fontWeight: 700, background: "#fafafa" }}>
-              <td>Total</td><td /><td><div className="amount-box">42 202€</div></td><td><div className="amount-box">5 489€</div></td><td><div className="amount-box">12 500€</div></td><td><div className="amount-box total">17 989€</div></td><td><div className="amount-box total">24 213€</div></td><td colSpan={4} />
+              <td>Total</td>
+              <td />
+              <td><div className="amount-box">{formatEuroFr(totauxTravaux.travauxEuro)}</div></td>
+              <td><div className="amount-box">{formatEuroFr(totauxTravaux.ceeEuro)}</div></td>
+              <td><div className="amount-box">{formatEuroFr(totauxTravaux.mprEuro)}</div></td>
+              <td><div className="amount-box total">{formatEuroFr(resteTotalProjetEuro)}</div></td>
+              <td />
+              <td colSpan={2} />
             </tr>
           </tbody>
         </table>
@@ -848,7 +1109,7 @@ const DossierDetailPage = ({ dossier, onBack }) => {
             {docs.map((d, i) => (
               <div key={i} className="doc-status-row">
                 <span style={{ flex: 1, fontSize: 12, fontWeight: 500 }}>{d.name}</span>
-                <DocStatusBtn status={d.status} onClick={() => setDocModal(d)} onDownload={() => {}} />
+                <DocStatusBtn status={d.status} onClick={() => setDocModal(d)} onDownload={() => { }} />
               </div>
             ))}
           </div>
@@ -977,7 +1238,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         <div className="page-title" style={{ marginBottom: 0 }}><Icon name="user" /> Mon entreprise</div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <span className="chip" style={{ background: "#d4edda", color: "#155724", fontSize: 12 }}>✓ Compte validé</span>
-          <button className="btn btn-green" style={{ gap: 6 }}><Icon name="plus" size={14} /> Créer un dossier <Icon name="externalLink" size={12} /></button>
+          <button className="btn btn-green" style={{ gap: 6 }}><Icon name="plus" size={14} /> <a href="http://app.evalutoo.fr/dossiers/creer" target="_blank">Créer un dossier</a> <Icon name="externalLink" size={12} /></button>
         </div>
       </div>
       <div className="tab-bar">
@@ -986,7 +1247,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         ))}
       </div>
 
-      {/* ── Onglet Entreprise ── */}
+      {/* ─ Onglet Entreprise ─ */}
       {tab === "entreprise" && (
         <div className="card">
           {modified && (
@@ -1037,7 +1298,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         </div>
       )}
 
-      {/* ── Onglet Utilisateurs ── */}
+      {/* ─ Onglet Utilisateurs ─ */}
       {tab === "utilisateurs" && (
         <div>
           <button className="btn btn-green btn-sm" style={{ marginBottom: 16, gap: 6 }} onClick={() => setShowAddUser(true)}><Icon name="plus" size={13} /> Ajouter</button>
@@ -1057,14 +1318,14 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         </div>
       )}
 
-      {/* ── Onglet Documents ── */}
+      {/* ─ Onglet Documents ─ */}
       {tab === "documents" && (
         <div>
           <div className="grid-3" style={{ marginBottom: 16 }}>
             {companyDocs.map((d, i) => (
               <div key={i} style={{ background: "#fff", border: "1px solid #eee", borderRadius: 10, padding: "12px 14px", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, fontWeight: 500, flex: 1 }}>{d.name}</span>
-                <DocStatusBtn status={d.status} onClick={() => setDocModal(d)} onDownload={() => {}} />
+                <DocStatusBtn status={d.status} onClick={() => setDocModal(d)} onDownload={() => { }} />
                 <button className="btn btn-outline btn-sm" style={{ padding: "4px 8px", color: RED_DOC, borderColor: RED_DOC }} onClick={() => setDeleteDoc(d.name)}><Icon name="trash" size={12} /></button>
               </div>
             ))}
@@ -1073,7 +1334,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         </div>
       )}
 
-      {/* ── Onglet Mon espace ── */}
+      {/* ─ Onglet Mon espace ─ */}
       {tab === "mon espace" && (
         <div className="card" style={{ maxWidth: 600 }}>
           <div style={{ marginBottom: 16, padding: "8px 12px", background: "#fff3cd", borderRadius: 8, fontSize: 12, color: "#856404", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
@@ -1092,7 +1353,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
   );
 };
 
-/* MON ESPACE — Slide 32 */
+/* MON ESPACE */
 const MonEspacePage = () => {
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
@@ -1214,7 +1475,7 @@ const ErrorPage = ({ onBack }) => (
   </div>
 );
 
-/* ─── APP SHELL ─────────────────────────────────────────────────────────── */
+/* ── APP SHELL ────────────────────────────── */
 export default function App() {
   const [auth, setAuth] = useState("login");
   const [page, setPage] = useState("dashboard");
