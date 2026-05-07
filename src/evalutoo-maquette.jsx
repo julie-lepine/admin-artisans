@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useState, useId, useEffect } from "react";
 
 const GREEN = "#00E276";
 const DARK = "#1E1E1E";
 const NAVY = "#1A2542";
-const ORANGE  = "#f0ae51";
+const ORANGE = "#f0ae51";
 const RED_DOC = "#C0392B";
 const GRAY_DOC = "#888888";
 const GREEN_DOC = "#1C7C54";
@@ -16,7 +16,7 @@ const ENERGIE_CHAUFFAGE_OPTIONS = [
   "Gaz",
 ];
 
-/* ── helpers ──────────────────────────────── */
+/* -- helpers -------------------------------- */
 const pwdRequirements = [
   { label: "12 caractères minimum", test: v => v.length >= 12 },
   { label: "1 majuscule", test: v => /[A-Z]/.test(v) },
@@ -26,6 +26,59 @@ const pwdRequirements = [
 const pwdValid = v => pwdRequirements.every(r => r.test(v));
 
 const formatEuroFr = n => `${Number(n).toLocaleString("fr-FR")}€`;
+
+/** Persistance locale maquette (localStorage). Un navigateur ne peut pas modifier les fichiers .jsx du projet : pour figer une démo dans le code, copiez le JSON depuis les outils développeur (stockage local) vers les constantes DEFAULT_* ci-dessous. */
+const LS_MON_ENTREPRISE = "evalutoo.maquette.monEntreprise.v1";
+const LS_MON_ESPACE = "evalutoo.maquette.monEspace.v1";
+
+const readLsObject = key => {
+  try {
+    const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(key);
+    if (!raw) return null;
+    const p = JSON.parse(raw);
+    return p !== null && typeof p === "object" && !Array.isArray(p) ? p : null;
+  } catch {
+    return null;
+  }
+};
+
+const DEFAULT_MON_ENTREPRISE_USERS = [
+  { name: "Loïc DUMAS", role: "Direction", email: "loic@mail.fr", tel: "06 06 06 06 06", status: "active" },
+  { name: "Marc DUBOIS", role: "Assistant", email: "marc@mail.fr", tel: "06 07 07 07 07", status: "active" },
+  { name: "Jean PIERRE", role: "Commercial", email: "jean@mail.fr", tel: "06 08 08 08 08", status: "pending" },
+  { name: "Sophie LEROY", role: "Commercial", email: "sophie@mail.fr", tel: "06 09 09 09 09", status: "inactive" },
+];
+const DEFAULT_COMPANY = {
+  rs: "SARL DUPONT RÉNOV",
+  siret: "123 456 789 00012",
+  adresse: "12 rue de la Paix, 44000 Nantes",
+  tel: "02 XX XX XX XX",
+  email: "contact@dupont-renov.fr",
+  password: "",
+  passwordConfirm: "",
+};
+const DEFAULT_DIRIGEANT = {
+  civ: "M",
+  nom: "DUPONT",
+  prenom: "Michel",
+  email: "m.dupont@mail.fr",
+  tel: "06 XX XX XX XX",
+  fonction: "Dirigeant",
+};
+const DEFAULT_PREFS = {
+  defaultUser: "responsable",
+  commClient: 0,
+  commCc: 0,
+  commInterne: 0,
+};
+const DEFAULT_PROF_MON_ESPACE = {
+  nom: "DUPONT",
+  prenom: "Michel",
+  email: "m.dupont@mail.fr",
+  tel: "06 XX XX XX XX",
+  password: "",
+  passwordConfirm: "",
+};
 
 /** Jeux de dossiers maquette (liste, actions, simulation) — champs alignés produit Evalutoo */
 const DOSSIERS_DEMO = [
@@ -135,7 +188,7 @@ const DOSSIERS_DEMO = [
   },
 ];
 
-/* ── CSS ────────────────────────────────── */
+/* -- CSS ---------------------------------- */
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
   *{box-sizing:border-box;margin:0;padding:0;}
@@ -269,7 +322,7 @@ const css = `
   @media(max-width:768px){.grid-2,.grid-3{grid-template-columns:1fr;}.main{padding:16px;}}
 `;
 
-/* ── Icons ──────────────────────────────── */
+/* -- Icons -------------------------------- */
 const Icon = ({ name, size = 18 }) => {
   const s = { width: size, height: size, display: "inline-block", verticalAlign: "middle", flexShrink: 0 };
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 2 };
@@ -333,7 +386,7 @@ const MotifBg = () => (
   </div>
 );
 
-/* ── Shared modals ──────────────────────────── */
+/* -- Shared modals ---------------------------- */
 const Modal = ({ title, children, onClose }) => (
   <div className="modal-overlay" onClick={onClose}>
     <div className="modal" onClick={e => e.stopPropagation()}>
@@ -386,9 +439,9 @@ const SimulationModal = ({ dossier, onClose }) => {
   };
 
   return (
-    <Modal title="Simulation - paramètres du dossier" onClose={onClose}>
-      <p style={{ fontSize: 12, color: "#888", textAlign: "center", marginTop: -8, marginBottom: 12 }}>
-        Informations issues du dossier
+    <Modal title="Récapitulatif de la simulation" onClose={onClose}>
+      <p style={{ fontSize: 14, color: "#888", textAlign: "center", marginTop: -14, marginBottom: 12, fontStyle: "italic" }}>
+        Paramètres du dossier
       </p>
       <div style={{ maxHeight: "min(70vh, 520px)", overflowY: "auto", paddingRight: 6, marginBottom: 16 }}>
         <SimSection title="Dossier" tight />
@@ -472,27 +525,57 @@ const ConfirmModal = ({ message, onConfirm, onClose }) => (
   </Modal>
 );
 
-const UploadModal = ({ docName, fields = [], onClose }) => (
-  <Modal title="Charger votre document" onClose={onClose}>
-    <div className="modal-upload-icon"><Icon name="upload" size={22} /></div>
-    <p style={{ textAlign: "center", fontWeight: 600, marginBottom: 16, fontSize: 14 }}>{docName}</p>
-    <div className="file-upload-area">
-      <Icon name="upload" size={22} />
-      <p style={{ fontSize: 12, color: "#888", marginTop: 6 }}>Cliquez ou glissez votre fichier ici</p>
-    </div>
-    {fields.length > 0 && (
-      <div className="grid-2" style={{ marginBottom: 16 }}>
-        {fields.map((f, i) => (
-          <div key={i} className="input-wrap" style={f.full ? { gridColumn: "1/-1" } : {}}>
-            <label className="input-label">{f.label}{f.required && " *"}</label>
-            <input className="input-field" placeholder={f.placeholder || f.label} style={{ fontSize: 13 }} />
-          </div>
-        ))}
-      </div>
-    )}
-    <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center" }}>Valider</button>
-  </Modal>
-);
+const UploadModal = ({ docName, fields = [], onClose }) => {
+  const inputId = useId();
+  const [fileName, setFileName] = useState("");
+  const onPickFiles = files => {
+    const f = files?.[0];
+    setFileName(f ? f.name : "");
+  };
+  return (
+    <Modal title="Charger votre document" onClose={onClose}>
+      <div className="modal-upload-icon"><Icon name="upload" size={22} /></div>
+      <p style={{ textAlign: "center", fontWeight: 600, marginBottom: 16, fontSize: 14 }}>{docName}</p>
+      <p style={{ fontSize: 12, color: "#888", textAlign: "center", marginTop: -8, marginBottom: 12, fontStyle: "italic" }}>
+        Formats pris en charge : <strong>PDF, JPEG, PNG.</strong>
+      </p>
+      <label
+        htmlFor={inputId}
+        className="file-upload-area"
+        style={{ display: "block", cursor: "pointer" }}
+        onDragOver={e => e.preventDefault()}
+        onDrop={e => {
+          e.preventDefault();
+          onPickFiles(e.dataTransfer.files);
+        }}
+      >
+        <input
+          id={inputId}
+          type="file"
+          accept=".pdf,.jpeg,.jpg,.png,application/pdf,image/jpeg,image/png"
+          style={{ display: "none" }}
+          onChange={e => onPickFiles(e.target.files)}
+        />
+        <Icon name="upload" size={22} />
+        <p style={{ fontSize: 12, color: "#888", marginTop: 6 }}>Cliquez ou glissez votre fichier ici</p>
+        {fileName ? (
+          <p style={{ fontSize: 12, color: NAVY, fontWeight: 600, marginTop: 8 }}>{fileName}</p>
+        ) : null}
+      </label>
+      {fields.length > 0 && (
+        <div className="grid-2" style={{ marginBottom: 16 }}>
+          {fields.map((f, i) => (
+            <div key={i} className="input-wrap" style={f.full ? { gridColumn: "1/-1" } : {}}>
+              <label className="input-label">{f.label}{f.required && " *"}</label>
+              <input className="input-field" placeholder={f.placeholder || f.label} style={{ fontSize: 13 }} />
+            </div>
+          ))}
+        </div>
+      )}
+      <button type="button" className="btn btn-primary" style={{ width: "100%", justifyContent: "center" }}>Valider</button>
+    </Modal>
+  );
+};
 
 /* Doc button with download option */
 const DocStatusBtn = ({ status, onClick, onDownload }) => {
@@ -513,10 +596,10 @@ const DocStatusBtn = ({ status, onClick, onDownload }) => {
   );
   if (status === "valid") return (
     <div style={{ display: "flex", gap: 6 }}>
-      <span className="btn-green-doc btn-sm" style={{ gap: 4, fontSize: 11, borderRadius: 20}}>
+      <span className="btn-green-doc btn-sm" style={{ gap: 4, fontSize: 11, borderRadius: 20 }}>
         <Icon name="check" size={10} />
       </span>
- 
+
       <button className="btn btn-outline btn-sm" style={{ padding: "4px 8px" }} title="Télécharger" onClick={onDownload}>
         <Icon name="download" size={12} />
       </button>
@@ -533,7 +616,7 @@ const DocStatusBtn = ({ status, onClick, onDownload }) => {
   return null;
 };
 
-/* ── Password field with requirements ────────────────── */
+/* -- Password field with requirements ------------------ */
 const PwdField = ({ label, value, onChange, placeholder = "Mot de passe", showReqs = false }) => {
   const [show, setShow] = useState(false);
   const touched = value.length > 0;
@@ -568,7 +651,7 @@ const PwdField = ({ label, value, onChange, placeholder = "Mot de passe", showRe
   );
 };
 
-/* ── PAGES ──────────────────────────────── */
+/* -- PAGES -------------------------------- */
 
 /* LOGIN */
 const LoginPage = ({ onLogin, onGoRegister }) => {
@@ -972,17 +1055,19 @@ const DossiersPage = ({ onOpenDossier }) => {
 
 /* DOSSIER DETAIL */
 const DossierDetailPage = ({ dossier, onBack }) => {
-  const [docModal, setDocModal] = useState(null);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showSimulationModal, setShowSimulationModal] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [readStatus, setReadStatus] = useState({ 0: true, 1: true, 2: false });
-
   const travauxBrut = [
     { nom: "Pompe à chaleur air-eau", nb: "1", travauxEuro: 17000, ceeEuro: 4000, mprEuro: 5000 },
     { nom: "Isolation combles perdus", nb: "75 m²", travauxEuro: 3202, ceeEuro: 521, mprEuro: 0 },
     { nom: "Isolation murs ext.", nb: "150 m²", travauxEuro: 22000, ceeEuro: 968, mprEuro: 7500 },
   ];
+  const [docModal, setDocModal] = useState(null);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showSimulationModal, setShowSimulationModal] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [readStatus, setReadStatus] = useState({ 0: true, 1: true, 2: false });
+  const [chantierStatutDraft, setChantierStatutDraft] = useState(() => travauxBrut.map(() => ""));
+  const [chantierStatutCommitted, setChantierStatutCommitted] = useState(() => travauxBrut.map(() => ""));
+
   const travaux = travauxBrut.map(t => {
     const totalEuro = t.ceeEuro + t.mprEuro;
     const resteEuro = t.travauxEuro - totalEuro;
@@ -1071,18 +1156,45 @@ const DossierDetailPage = ({ dossier, onBack }) => {
                 <td><div className="amount-box">{t.cee}</div></td>
                 <td><div className="amount-box">{t.mpr}</div></td>
                 <td><div className="amount-box">{t.reste}</div></td>
-                <td><span className="status-badge status-waiting">
-                  <div className="input-wrap">
-                    <select className="input-field">
-                      <option>- Indiquer le statut du chantier -</option>
+                <td>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                    <select
+                      className="input-field"
+                      style={{ fontSize: 12, minWidth: 0, flex: "1 1 160px", maxWidth: 280 }}
+                      value={chantierStatutDraft[i]}
+                      onChange={e =>
+                        setChantierStatutDraft(d => {
+                          const n = [...d];
+                          n[i] = e.target.value;
+                          return n;
+                        })
+                      }
+                    >
+                      <option value="">- Indiquer le statut du chantier -</option>
                       <option value="attenteSignature">Attente signature</option>
                       <option value="enCours">Devis signé - chantier en cours</option>
                       <option value="facture">Facturé à 100%</option>
                       <option value="annule">Annulé</option>
                     </select>
+                    {chantierStatutDraft[i] !== chantierStatutCommitted[i] && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-green"
+                        style={{ padding: "6px 10px", flexShrink: 0 }}
+                        title="Enregistrer ce statut"
+                        onClick={() =>
+                          setChantierStatutCommitted(c => {
+                            const n = [...c];
+                            n[i] = chantierStatutDraft[i];
+                            return n;
+                          })
+                        }
+                      >
+                        <Icon name="check" size={14} />
+                      </button>
+                    )}
                   </div>
-
-                </span></td>
+                </td>
                 <td><span className="status-badge status-waiting">Att. signature</span></td>
                 <td><span className="status-badge status-waiting">Att. signature</span></td>
               </tr>
@@ -1160,48 +1272,189 @@ const DossierDetailPage = ({ dossier, onBack }) => {
   );
 };
 
-/* USER FORM MODAL (add / edit) */
-const UserFormModal = ({ title, initial, onClose }) => (
-  <Modal title={title} onClose={onClose}>
-    <div style={{ width: 52, height: 52, borderRadius: "50%", background: "#f0f0f0", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
-      <Icon name="user" size={22} />
-    </div>
-    <div className="grid-2" style={{ marginBottom: 12 }}>
-      <div className="input-wrap"><label className="input-label">Nom *</label><input className="input-field" defaultValue={initial?.name?.split(" ")[0]} /></div>
-      <div className="input-wrap"><label className="input-label">Prénom *</label><input className="input-field" defaultValue={initial?.name?.split(" ")[1] || ""} /></div>
-      <div className="input-wrap"><label className="input-label">Email *</label><input className="input-field" type="email" defaultValue={initial?.email} /></div>
-      <div className="input-wrap"><label className="input-label">Téléphone *</label><input className="input-field" defaultValue={initial?.tel} /></div>
-    </div>
-    <div className="input-wrap" style={{ marginBottom: 16 }}>
-      <label className="input-label">Fonction *</label>
-      <select className="input-field" defaultValue={initial?.role}>
-        {["Direction", "Administratif", "Resp. commercial", "Resp. technique", "Commercial"].map(r => <option key={r}>{r}</option>)}
-      </select>
-    </div>
-    <div style={{ display: "flex", gap: 10 }}>
-      <button className="btn btn-outline" style={{ flex: 1, justifyContent: "center" }} onClick={onClose}>Annuler</button>
-      <button className="btn btn-green" style={{ flex: 1, justifyContent: "center" }} onClick={onClose}>{initial ? "Modifier" : "Ajouter"}</button>
-    </div>
-  </Modal>
-);
+const parseUserDisplayName = name => {
+  if (!name?.trim()) return { nom: "", prenom: "" };
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return { nom: "", prenom: parts[0] };
+  return { nom: parts[parts.length - 1], prenom: parts.slice(0, -1).join(" ") };
+};
+const joinUserDisplayName = (prenom, nom) => [prenom, nom].filter(Boolean).join(" ").trim();
 
-/* MON ENTREPRISE */
+/* USER FORM MODAL (add / edit) */
+const UserFormModal = ({ title, initial, onClose, onSave }) => {
+  const { nom: nomInit, prenom: prenomInit } = parseUserDisplayName(initial?.name);
+  const [nom, setNom] = useState(nomInit);
+  const [prenom, setPrenom] = useState(prenomInit);
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [tel, setTel] = useState(initial?.tel ?? "");
+  const [role, setRole] = useState(initial?.role ?? "Direction");
+
+  const submit = () => {
+    const payload = {
+      name: joinUserDisplayName(prenom, nom),
+      email: email.trim(),
+      tel: tel.trim(),
+      role,
+    };
+    if (!payload.name || !payload.email) return;
+    onSave?.(payload);
+    onClose();
+  };
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div style={{ width: 52, height: 52, borderRadius: "50%", background: "#f0f0f0", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 16px" }}>
+        <Icon name="user" size={22} />
+      </div>
+      <div className="grid-2" style={{ marginBottom: 12 }}>
+        <div className="input-wrap"><label className="input-label">Nom *</label><input className="input-field" value={nom} onChange={e => setNom(e.target.value)} /></div>
+        <div className="input-wrap"><label className="input-label">Prénom *</label><input className="input-field" value={prenom} onChange={e => setPrenom(e.target.value)} /></div>
+        <div className="input-wrap"><label className="input-label">Email *</label><input className="input-field" type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
+        <div className="input-wrap"><label className="input-label">Téléphone *</label><input className="input-field" value={tel} onChange={e => setTel(e.target.value)} /></div>
+      </div>
+      <div className="input-wrap" style={{ marginBottom: 16 }}>
+        <label className="input-label">Fonction *</label>
+        <select className="input-field" value={role} onChange={e => setRole(e.target.value)}>
+          {["Direction", "Administratif", "Resp. commercial", "Resp. technique", "Commercial", "Assistant"].map(r => <option key={r} value={r}>{r}</option>)}
+        </select>
+      </div>
+      <div style={{ display: "flex", gap: 10 }}>
+        <button type="button" className="btn btn-outline" style={{ flex: 1, justifyContent: "center" }} onClick={onClose}>Annuler</button>
+        <button type="button" className="btn btn-green" style={{ flex: 1, justifyContent: "center" }} onClick={submit}>{initial ? "Modifier" : "Ajouter"}</button>
+      </div>
+    </Modal>
+  );
+};
+
+/** Ligne éditable : affichage seul + crayon ; édition + coche / Annuler */
+const InlineEditTextRow = ({ label, value, onCommit, full, type = "text" }) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(String(value ?? ""));
+  useEffect(() => {
+    if (!editing) setDraft(String(value ?? ""));
+  }, [value, editing]);
+  const open = () => { setDraft(String(value ?? "")); setEditing(true); };
+  const cancel = () => { setDraft(String(value ?? "")); setEditing(false); };
+  const save = () => { onCommit(draft); setEditing(false); };
+  const display = value !== "" && value != null ? String(value) : "—";
+  return (
+    <div className="input-wrap" style={full ? { gridColumn: "1/-1" } : {}}>
+      <label className="input-label">{label}</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {editing ? (
+          <>
+            <input className="input-field" style={{ flex: 1, minWidth: 160, fontSize: 13 }} type={type} value={draft} onChange={e => setDraft(e.target.value)} />
+            <button type="button" className="btn btn-sm btn-green" style={{ padding: "6px 10px" }} onClick={save} title="Valider"><Icon name="check" size={14} /></button>
+            <button type="button" className="btn btn-sm btn-red" style={{ padding: "6px 10px" }} onClick={cancel}>Annuler</button>
+          </>
+        ) : (
+          <>
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 600, minWidth: 0 }}>{display}</span>
+            <button type="button" className="btn btn-outline btn-sm" style={{ padding: "6px 10px" }} onClick={open} title="Modifier"><Icon name="edit" size={14} /></button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const InlineEditPasswordRow = ({ label, committedPassword, onCommit, full }) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
+  const open = () => { setDraft(String(committedPassword ?? "")); setShowPwd(false); setEditing(true); };
+  const cancel = () => { setEditing(false); setDraft(""); setShowPwd(false); };
+  const save = () => { onCommit(draft); setEditing(false); setShowPwd(false); };
+  const hasPwd = committedPassword != null && String(committedPassword).length > 0;
+  return (
+    <div className="input-wrap" style={full ? { gridColumn: "1/-1" } : {}}>
+      <label className="input-label">{label}</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {editing ? (
+          <>
+            <div style={{ position: "relative", flex: 1, minWidth: 160 }}>
+              <input
+                type={showPwd ? "text" : "password"}
+                autoComplete="new-password"
+                className="input-field"
+                style={{ fontSize: 13, width: "100%", paddingRight: 40 }}
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                placeholder="Saisir le mot de passe"
+              />
+              <button type="button" onClick={() => setShowPwd(s => !s)} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", color: "#888", padding: 0 }} title={showPwd ? "Masquer" : "Afficher"}>
+                <Icon name={showPwd ? "eyeOff" : "eye"} size={15} />
+              </button>
+            </div>
+            <button type="button" className="btn btn-sm btn-green" style={{ padding: "6px 10px" }} onClick={save} title="Valider"><Icon name="check" size={14} /></button>
+            <button type="button" className="btn btn-sm btn-red" style={{ padding: "6px 10px" }} onClick={cancel}>Annuler</button>
+          </>
+        ) : (
+          <>
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 600, letterSpacing: hasPwd ? 3 : 0 }}>{hasPwd ? "••••••••" : "—"}</span>
+            <button type="button" className="btn btn-outline btn-sm" style={{ padding: "6px 10px" }} onClick={open} title="Modifier"><Icon name="edit" size={14} /></button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const InlineEditCivilityRow = ({ value, onCommit }) => {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  useEffect(() => {
+    if (!editing) setDraft(value);
+  }, [value, editing]);
+  const open = () => { setDraft(value); setEditing(true); };
+  const cancel = () => { setDraft(value); setEditing(false); };
+  const save = () => { onCommit(draft); setEditing(false); };
+  const label = value === "F" ? "Madame" : "Monsieur";
+  return (
+    <div className="input-wrap" style={{ gridColumn: "1/-1" }}>
+      <label className="input-label">Civilité</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {editing ? (
+          <>
+            <div style={{ display: "flex", gap: 16, flex: 1, flexWrap: "wrap" }}>
+              <label className="radio-row">
+                <input type="radio" name="civ-inline" checked={draft === "M"} onChange={() => setDraft("M")} style={{ accentColor: GREEN }} />
+                Monsieur
+              </label>
+              <label className="radio-row">
+                <input type="radio" name="civ-inline" checked={draft === "F"} onChange={() => setDraft("F")} style={{ accentColor: GREEN }} />
+                Madame
+              </label>
+            </div>
+            <button type="button" className="btn btn-sm btn-green" style={{ padding: "6px 10px" }} onClick={save} title="Valider"><Icon name="check" size={14} /></button>
+            <button type="button" className="btn btn-sm btn-red" style={{ padding: "6px 10px" }} onClick={cancel}>Annuler</button>
+          </>
+        ) : (
+          <>
+            <span style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>{label}</span>
+            <button type="button" className="btn btn-outline btn-sm" style={{ padding: "6px 10px" }} onClick={open} title="Modifier"><Icon name="edit" size={14} /></button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const MonEntreprisePage = ({ onGoMonEspace }) => {
-  const [tab, setTab] = useState("entreprise");
+  const storedMe = readLsObject(LS_MON_ENTREPRISE);
+  const validTab = t => ["entreprise", "utilisateurs", "documents", "mon espace"].includes(t);
+
+  const [tab, setTab] = useState(() => (validTab(storedMe?.tab) ? storedMe.tab : "entreprise"));
   const [showAddUser, setShowAddUser] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [deleteUser, setDeleteUser] = useState(null);
   const [deleteDoc, setDeleteDoc] = useState(null);
   const [docModal, setDocModal] = useState(null);
-  const [editFields, setEditFields] = useState({});
-  const [modified, setModified] = useState(false);
+  const [prefsDirty, setPrefsDirty] = useState(false);
 
-  const users = [
-    { name: "Loïc DUMAS", role: "Direction", email: "loic@mail.fr", tel: "06 06 06 06 06", status: "active" },
-    { name: "Marc DUBOIS", role: "Assistant", email: "marc@mail.fr", tel: "06 07 07 07 07", status: "active" },
-    { name: "Jean PIERRE", role: "Commercial", email: "jean@mail.fr", tel: "06 08 08 08 08", status: "pending" },
-    { name: "Sophie LEROY", role: "Commercial", email: "sophie@mail.fr", tel: "06 09 09 09 09", status: "inactive" },
-  ];
+  const [users, setUsers] = useState(() =>
+    Array.isArray(storedMe?.users) && storedMe.users.length ? storedMe.users : [...DEFAULT_MON_ENTREPRISE_USERS],
+  );
   const companyDocs = [
     { name: "Assurance RC Pro", status: "valid", uploadFields: [{ label: "N° d'assurance", required: true }] },
     { name: "Assurance décennale", status: "none", uploadFields: [] },
@@ -1210,34 +1463,81 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
     { name: "Kbis", status: "valid", uploadFields: [] },
     { name: "RGE", status: "pending", uploadFields: [{ label: "N° RGE", required: true }, { label: "Travaux" }, { label: "Organisme qualificateur" }, { label: "Date début", placeholder: "JJ/MM/AAAA" }, { label: "Date fin", placeholder: "JJ/MM/AAAA" }] },
   ];
-  const compFields = [
-    { key: "rs", label: "Raison sociale", value: "SARL DUPONT RÉNOV" },
-    { key: "siret", label: "SIRET", value: "123 456 789 00012" },
-    { key: "adresse", label: "Adresse postale", value: "12 rue de la Paix, 44000 Nantes", full: true },
-    { key: "tel", label: "Téléphone", value: "02 XX XX XX XX" },
-    { key: "email", label: "Email", value: "contact@dupont-renov.fr" },
+  const PREF_COMM_CLIENT = ["au client uniquement", "au client + contact interne en cc", "au client + créateur du dossier en cc"];
+  const PREF_COMM_CC = ["au contact interne", "au créateur du dossier"];
+  const PREF_COMM_INTERNE = ["au contact interne + client en cc", "au créateur du dossier + client en cc"];
+
+  const [company, setCompany] = useState(() => ({ ...DEFAULT_COMPANY, ...storedMe?.company }));
+  const [dirigeant, setDirigeant] = useState(() => ({ ...DEFAULT_DIRIGEANT, ...storedMe?.dirigeant }));
+  const [prefs, setPrefs] = useState(() => ({ ...DEFAULT_PREFS, ...storedMe?.prefs }));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        LS_MON_ENTREPRISE,
+        JSON.stringify({ tab, users, company, dirigeant, prefs }),
+      );
+    } catch {
+      /* quota / mode privé */
+    }
+  }, [tab, users, company, dirigeant, prefs]);
+
+  const touchPrefs = () => setPrefsDirty(true);
+  const savePrefsBlock = () => setPrefsDirty(false);
+
+  const companyRows = [
+    { key: "rs", label: "Raison sociale" },
+    { key: "siret", label: "SIRET" },
+    { key: "adresse", label: "Adresse postale", full: true },
+    { key: "tel", label: "Téléphone" },
+    { key: "email", label: "Email" },
   ];
-  const InfoField = ({ f }) => (
-    <div className="info-field">
-      <span style={{ fontSize: 11, color: "#888", fontWeight: 600, textTransform: "uppercase", letterSpacing: .5 }}>{f.label}</span>
-      {editFields[f.key] ? <input className="input-field" defaultValue={f.value} style={{ fontSize: 13, padding: "6px 10px" }} onChange={() => setModified(true)} /> : <span style={{ fontSize: 13, fontWeight: 600 }}>{f.value}</span>}
-      <button onClick={() => { setEditFields(e => ({ ...e, [f.key]: !e[f.key] })); setModified(true); }} style={{ background: "none", border: "none", color: GREEN, fontSize: 11, cursor: "pointer", alignSelf: "flex-start", padding: 0 }}>
-        {editFields[f.key] ? "✓ confirmer" : "✏️ modifier"}
-      </button>
-    </div>
-  );
+  const dirigeantRows = [
+    { key: "nom", label: "Nom" },
+    { key: "prenom", label: "Prénom" },
+    { key: "email", label: "Email" },
+    { key: "tel", label: "Téléphone" },
+    { key: "fonction", label: "Fonction" },
+  ];
   return (
     <div>
-      {showAddUser && <UserFormModal title="Ajouter un utilisateur" onClose={() => setShowAddUser(false)} />}
-      {editUser && <UserFormModal title="Modifier l'utilisateur" initial={editUser} onClose={() => setEditUser(null)} />}
-      {deleteUser && <ConfirmModal message={`Supprimer l'utilisateur ${deleteUser.name} ?`} onConfirm={() => { }} onClose={() => setDeleteUser(null)} />}
+      {showAddUser && (
+        <UserFormModal
+          key="add-user"
+          title="Ajouter un utilisateur"
+          onClose={() => setShowAddUser(false)}
+          onSave={payload => setUsers(u => [...u, { ...payload, status: "pending" }])}
+        />
+      )}
+      {editUser && (
+        <UserFormModal
+          key={editUser.email}
+          title="Modifier l'utilisateur"
+          initial={editUser}
+          onClose={() => setEditUser(null)}
+          onSave={payload =>
+            setUsers(u => u.map(x => (x.email === editUser.email ? { ...x, ...payload, status: x.status } : x)))
+          }
+        />
+      )}
+      {deleteUser && (
+        <ConfirmModal
+          message={`Supprimer l'utilisateur ${deleteUser.name} ?`}
+          onConfirm={() => {
+            const email = deleteUser.email;
+            setUsers(u => u.filter(x => x.email !== email));
+            setEditUser(e => (e?.email === email ? null : e));
+          }}
+          onClose={() => setDeleteUser(null)}
+        />
+      )}
       {deleteDoc && <ConfirmModal message={`Confirmer la suppression du document "${deleteDoc}" ?`} onConfirm={() => { }} onClose={() => setDeleteDoc(null)} />}
       {docModal && <UploadModal docName={docModal.name} fields={docModal.uploadFields || []} onClose={() => setDocModal(null)} />}
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
         <div className="page-title" style={{ marginBottom: 0 }}><Icon name="user" /> Mon entreprise</div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span className="chip" style={{ background: "#d4edda", color: "#155724", fontSize: 12 }}>✓ Compte validé</span>
+          <span className="chip" style={{ background: "#d4edda", color: "#155724", fontSize: 12, padding: 10 }}>✓ Compte validé</span>
           <button className="btn btn-green" style={{ gap: 6 }}><Icon name="plus" size={14} /> <a href="http://app.evalutoo.fr/dossiers/creer" target="_blank">Créer un dossier</a> <Icon name="externalLink" size={12} /></button>
         </div>
       </div>
@@ -1247,58 +1547,127 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         ))}
       </div>
 
-      {/* ─ Onglet Entreprise ─ */}
+      {/* - Onglet Entreprise - */}
       {tab === "entreprise" && (
         <div className="card">
-          {modified && (
-            <div style={{ background: "#fff3cd", borderRadius: 8, padding: "10px 16px", marginBottom: 16, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: 13, color: "#856404" }}>Des modifications sont en attente d'enregistrement.</span>
-              <button className="btn btn-green btn-sm" onClick={() => { setModified(false); setEditFields({}); }}>Valider les modifications</button>
-            </div>
-          )}
           <div className="section-title" style={{ marginTop: 0 }}>Informations entreprise</div>
           <div className="grid-2" style={{ marginBottom: 12 }}>
-            {compFields.map(f => <div key={f.key} style={f.full ? { gridColumn: "1/-1" } : {}}><InfoField f={f} /></div>)}
-            <div className="info-field">
-              <span style={{ fontSize: 11, color: "#888", fontWeight: 600, textTransform: "uppercase", letterSpacing: .5 }}>Mot de passe</span>
-              {editFields.pwd ? <input className="input-field" type="password" placeholder="Nouveau mot de passe" style={{ fontSize: 13, padding: "6px 10px" }} /> : <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: 3 }}>••••••••••••</span>}
-              <button onClick={() => { setEditFields(e => ({ ...e, pwd: !e.pwd })); setModified(true); }} style={{ background: "none", border: "none", color: GREEN, fontSize: 11, cursor: "pointer", alignSelf: "flex-start", padding: 0 }}>{editFields.pwd ? "✓ confirmer" : "✏️ modifier"}</button>
-            </div>
+            {companyRows.map(row => (
+              <InlineEditTextRow
+                key={row.key}
+                label={row.label}
+                value={company[row.key]}
+                full={row.full}
+                type={row.key === "email" ? "email" : "text"}
+                onCommit={v => setCompany(c => ({ ...c, [row.key]: v }))}
+              />
+            ))}
+            <InlineEditPasswordRow label="Mot de passe (compte entreprise)*" committedPassword={company.password} onCommit={v => setCompany(c => ({ ...c, password: v }))} />
+            <InlineEditPasswordRow label="Confirmer le mot de passe *" committedPassword={company.passwordConfirm} onCommit={v => setCompany(c => ({ ...c, passwordConfirm: v }))} />
+
           </div>
           <div className="separator" />
           <div className="section-title">Dirigeant</div>
-          <div style={{ display: "flex", gap: 16, marginBottom: 10 }}>
-            <label className="radio-row"><input type="radio" name="civ2" defaultChecked style={{ accentColor: GREEN }} /> Monsieur</label>
-            <label className="radio-row"><input type="radio" name="civ2" style={{ accentColor: GREEN }} /> Madame</label>
-          </div>
-          <div className="grid-2">
-            {[{ key: "dNom", label: "Nom", value: "DUPONT" }, { key: "dPrenom", label: "Prénom", value: "Michel" }, { key: "dEmail", label: "Email", value: "m.dupont@mail.fr" }, { key: "dTel", label: "Téléphone", value: "06 XX XX XX XX" }, { key: "dFonction", label: "Fonction", value: "Dirigeant" }].map(f => <InfoField key={f.key} f={f} />)}
+          <div className="grid-2" style={{ marginBottom: 12 }}>
+            <InlineEditCivilityRow value={dirigeant.civ} onCommit={civ => setDirigeant(d => ({ ...d, civ }))} />
+            {dirigeantRows.map(row => (
+              <InlineEditTextRow
+                key={row.key}
+                label={row.label}
+                value={dirigeant[row.key]}
+                type={row.key === "email" ? "email" : "text"}
+                onCommit={v => setDirigeant(d => ({ ...d, [row.key]: v }))}
+              />
+            ))}
+
           </div>
           <div className="separator" />
-          <div className="section-title">Mes préférences</div>
-          <p style={{ fontSize: 13, color: "#555", marginBottom: 10 }}>Je sélectionne l'utilisateur à qui les communications seront envoyées :</p>
-          <select className="input-field" style={{ width: 280, marginBottom: 20 }}>
-            <option>Utilisateur par défaut : responsable</option>
-            {["Loïc DUMAS", "Marc DUBOIS"].map(u => <option key={u}>{u}</option>)}
-          </select>
-          <p style={{ fontSize: 13, color: "#555", marginBottom: 12 }}>Je souhaite que les communications concernant les dossiers soient envoyées :</p>
-          <div style={{ overflowX: "auto" }}>
-            <table className="pref-table" style={{ minWidth: 500 }}>
-              <thead><tr><th>Client</th><th>Client en copie</th><th>Interne à mon entreprise</th></tr></thead>
-              <tbody>
-                <tr>
-                  <td>{["au client uniquement", "au client + contact interne en cc", "au client + créateur du dossier en cc"].map(l => <label key={l} className="radio-row"><input type="radio" name="p1" style={{ accentColor: GREEN }} />{l}</label>)}</td>
-                  <td>{["au contact interne", "au créateur du dossier"].map(l => <label key={l} className="radio-row"><input type="radio" name="p2" style={{ accentColor: GREEN }} />{l}</label>)}</td>
-                  <td>{["au contact interne + client en cc", "au créateur du dossier + client en cc"].map(l => <label key={l} className="radio-row"><input type="radio" name="p3" style={{ accentColor: GREEN }} />{l}</label>)}</td>
-                </tr>
-              </tbody>
-            </table>
+          <div
+            style={{
+              border: `1.5px solid ${GREEN}`,
+              borderRadius: 12,
+              padding: 16,
+              background: prefsDirty ? "#fffef5" : "#fafafa",
+            }}
+          >
+            <div className="section-title" style={{ marginTop: 0 }}>Mes préférences</div>
+            {prefsDirty && (
+              <div style={{ fontSize: 12, color: "#856404", marginBottom: 12, fontWeight: 600 }}>
+                Ce cadre contient des changements — enregistrez avec le bouton en bas.
+              </div>
+            )}
+            <p style={{ fontSize: 13, color: "#555", marginBottom: 10 }}>Je sélectionne l&apos;utilisateur à qui les communications seront envoyées :</p>
+            <select
+              className="input-field"
+              style={{ width: "100%", maxWidth: 400, marginBottom: 20 }}
+              value={prefs.defaultUser}
+              onChange={e => { setPrefs(p => ({ ...p, defaultUser: e.target.value })); touchPrefs(); }}
+            >
+              <option value="responsable">Utilisateur par défaut : responsable</option>
+              {users.map(u => (
+                <option key={u.email} value={u.email}>{u.name}</option>
+              ))}
+            </select>
+            <p style={{ fontSize: 13, color: "#555", marginBottom: 12 }}>Je souhaite que les communications concernant les dossiers soient envoyées :</p>
+            <div style={{ overflowX: "auto" }}>
+              <table className="pref-table" style={{ minWidth: 500 }}>
+                <thead><tr><th>Client</th><th>Client en copie</th><th>Interne à mon entreprise</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      {PREF_COMM_CLIENT.map((label, i) => (
+                        <label key={label} className="radio-row">
+                          <input
+                            type="radio"
+                            name="pref-p1"
+                            checked={prefs.commClient === i}
+                            onChange={() => { setPrefs(p => ({ ...p, commClient: i })); touchPrefs(); }}
+                            style={{ accentColor: GREEN }}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </td>
+                    <td>
+                      {PREF_COMM_CC.map((label, i) => (
+                        <label key={label} className="radio-row">
+                          <input
+                            type="radio"
+                            name="pref-p2"
+                            checked={prefs.commCc === i}
+                            onChange={() => { setPrefs(p => ({ ...p, commCc: i })); touchPrefs(); }}
+                            style={{ accentColor: GREEN }}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </td>
+                    <td>
+                      {PREF_COMM_INTERNE.map((label, i) => (
+                        <label key={label} className="radio-row">
+                          <input
+                            type="radio"
+                            name="pref-p3"
+                            checked={prefs.commInterne === i}
+                            onChange={() => { setPrefs(p => ({ ...p, commInterne: i })); touchPrefs(); }}
+                            style={{ accentColor: GREEN }}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" className="btn btn-primary" style={{ marginTop: 16, width: "100%", justifyContent: "center" }} onClick={savePrefsBlock}>
+              Enregistrer les modifications (ce bloc uniquement)
+            </button>
           </div>
-          <button className="btn btn-primary" style={{ marginTop: 16 }}>Valider</button>
         </div>
       )}
 
-      {/* ─ Onglet Utilisateurs ─ */}
+      {/* - Onglet Utilisateurs - */}
       {tab === "utilisateurs" && (
         <div>
           <button className="btn btn-green btn-sm" style={{ marginBottom: 16, gap: 6 }} onClick={() => setShowAddUser(true)}><Icon name="plus" size={13} /> Ajouter</button>
@@ -1318,7 +1687,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         </div>
       )}
 
-      {/* ─ Onglet Documents ─ */}
+      {/* - Onglet Documents - */}
       {tab === "documents" && (
         <div>
           <div className="grid-3" style={{ marginBottom: 16 }}>
@@ -1334,7 +1703,7 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
         </div>
       )}
 
-      {/* ─ Onglet Mon espace ─ */}
+      {/* - Onglet Mon espace - */}
       {tab === "mon espace" && (
         <div className="card" style={{ maxWidth: 600 }}>
           <div style={{ marginBottom: 16, padding: "8px 12px", background: "#fff3cd", borderRadius: 8, fontSize: 12, color: "#856404", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
@@ -1355,11 +1724,17 @@ const MonEntreprisePage = ({ onGoMonEspace }) => {
 
 /* MON ESPACE */
 const MonEspacePage = () => {
-  const [pwd, setPwd] = useState("");
-  const [pwd2, setPwd2] = useState("");
-  const pwdOk = pwdValid(pwd);
-  const pwdMatch = pwdOk && pwd2.length > 0 && pwd === pwd2;
-  const pwdDiff = pwd2.length > 0 && pwd !== pwd2;
+  const stored = readLsObject(LS_MON_ESPACE);
+  const [prof, setProf] = useState(() => ({ ...DEFAULT_PROF_MON_ESPACE, ...stored }));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_MON_ESPACE, JSON.stringify(prof));
+    } catch {
+      /* quota / mode privé */
+    }
+  }, [prof]);
+
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
@@ -1371,21 +1746,13 @@ const MonEspacePage = () => {
       <div className="card" style={{ maxWidth: 640 }}>
         <div className="section-title" style={{ marginTop: 0 }}>Mes informations</div>
         <div className="grid-2" style={{ marginBottom: 16 }}>
-          <div className="input-wrap"><label className="input-label">Nom *</label><input className="input-field" defaultValue="DUPONT" /></div>
-          <div className="input-wrap"><label className="input-label">Prénom *</label><input className="input-field" defaultValue="Michel" /></div>
-          <div className="input-wrap"><label className="input-label">Email *</label><input className="input-field" type="email" defaultValue="m.dupont@mail.fr" /></div>
-          <div className="input-wrap"><label className="input-label">Téléphone *</label><input className="input-field" defaultValue="06 XX XX XX XX" maxLength={10} /></div>
-          {/* Mot de passe avec validation temps réel */}
-          <PwdField label="Mot de passe" value={pwd} onChange={setPwd} placeholder="Nouveau mot de passe" showReqs />
-          <div className="input-wrap">
-            <label className="input-label">Confirmer le mot de passe *</label>
-            <input className={`input-field${pwdDiff ? " error" : pwdMatch ? " valid" : ""}`}
-              type="password" placeholder="Confirmer" value={pwd2} onChange={e => setPwd2(e.target.value)} />
-            {pwdDiff && <span className="field-msg err">Les mots de passe sont différents</span>}
-            {pwdMatch && <span className="field-msg ok">Les mots de passe sont identiques</span>}
-          </div>
+          <InlineEditTextRow label="Nom *" value={prof.nom} onCommit={v => setProf(p => ({ ...p, nom: v }))} />
+          <InlineEditTextRow label="Prénom *" value={prof.prenom} onCommit={v => setProf(p => ({ ...p, prenom: v }))} />
+          <InlineEditTextRow label="Email *" value={prof.email} type="email" onCommit={v => setProf(p => ({ ...p, email: v }))} />
+          <InlineEditTextRow label="Téléphone *" value={prof.tel} onCommit={v => setProf(p => ({ ...p, tel: v }))} />
+          <InlineEditPasswordRow label="Mot de passe *" committedPassword={prof.password} onCommit={v => setProf(p => ({ ...p, password: v }))} full />
+          <InlineEditPasswordRow label="Confirmer le mot de passe *" committedPassword={prof.passwordConfirm} onCommit={v => setProf(p => ({ ...p, passwordConfirm: v }))} full />
         </div>
-        <button className="btn btn-primary" style={{ width: "100%", justifyContent: "center", marginBottom: 20 }}>Valider les modifications</button>
         <div className="separator" />
         <div className="section-title">Préférences de communication</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -1475,7 +1842,7 @@ const ErrorPage = ({ onBack }) => (
   </div>
 );
 
-/* ── APP SHELL ────────────────────────────── */
+/* -- APP SHELL ------------------------------ */
 export default function App() {
   const [auth, setAuth] = useState("login");
   const [page, setPage] = useState("dashboard");
